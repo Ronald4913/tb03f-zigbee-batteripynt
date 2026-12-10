@@ -1,0 +1,57 @@
+# Eksempel: juletog kører en kort tur ved bevægelse.
+# Ret entity_id'er til dine egne. Kan indsættes via automatiserings-editoren -> "Rediger i YAML".
+alias: "Jul: Juletog kører en tur ved bevægelse i stuen"
+description: >-
+  Kører juletoget i 25 sek. ved tilstedeværelse i stuen, men kun mellem 15 og 22,
+  når nogen er hjemme, og når toget har holdt stille i mindst 45 min.
+  Sikkerhed: slukker toget, hvis det har været tændt i 1 min.
+triggers:
+  - trigger: occupancy.detected
+    target:
+      entity_id:
+        - binary_sensor.stue_presence_1
+        - binary_sensor.stue_presence_2
+    options:
+      behavior: each
+    id: bevaegelse
+  - trigger: state
+    entity_id: switch.juletog_relay
+    to: "on"
+    for: "00:01:00"
+    id: sikkerhed
+conditions: []
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: bevaegelse
+          - condition: state
+            entity_id: person.dig
+            state: home
+          - condition: time
+            after: "15:00:00"
+            before: "22:00:00"
+          - condition: state
+            alias: Toget har holdt stille i mindst 45 min
+            entity_id: switch.juletog_relay
+            state: "off"
+            for: "00:45:00"
+        sequence:
+          - action: switch.turn_on
+            target:
+              entity_id: switch.juletog_relay
+          - delay:
+              seconds: 25
+          - action: switch.turn_off
+            target:
+              entity_id: switch.juletog_relay
+      - conditions:
+          - condition: trigger
+            id: sikkerhed
+        sequence:
+          - action: switch.turn_off
+            target:
+              entity_id: switch.juletog_relay
+mode: queued
+max: 10
+max_exceeded: silent
